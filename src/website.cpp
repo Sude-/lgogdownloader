@@ -343,7 +343,33 @@ int Website::Login(const std::string& email, const std::string& password)
     }
 
     if (res >= 1)
+    {
+        std::ostringstream memory;
+        std::string url = "https://www.gog.com/account/settings/personal";
+
+        std::string bearer = "Authorization: Bearer " + Globals::galaxyConf.getAccessToken();
+        struct curl_slist *header = NULL;
+        header = curl_slist_append(header, bearer.c_str());
+        curl_easy_setopt(curlhandle, CURLOPT_HTTPHEADER, header);
+        curl_easy_setopt(curlhandle, CURLOPT_URL, url.c_str());
+        curl_easy_setopt(curlhandle, CURLOPT_FOLLOWLOCATION, 0);
+        curl_easy_setopt(curlhandle, CURLOPT_WRITEFUNCTION, Util::CurlWriteMemoryCallback);
+        curl_easy_setopt(curlhandle, CURLOPT_WRITEDATA, &memory);
+        curl_easy_setopt(curlhandle, CURLOPT_NOPROGRESS, 1);
+        CURLcode result = curl_easy_perform(curlhandle);
+        memory.str(std::string());
+
+        if (result != CURLE_OK)
+        {
+            std::cout << curl_easy_strerror(result) << std::endl;
+        }
+
+        curl_slist_free_all(header);
+        curl_easy_setopt(curlhandle, CURLOPT_HTTPHEADER, NULL);
+        curl_easy_setopt(curlhandle, CURLOPT_FOLLOWLOCATION, 1);
+
         curl_easy_setopt(curlhandle, CURLOPT_COOKIELIST, "FLUSH"); // Write all known cookies to the file specified by CURLOPT_COOKIEJAR
+    }
 
     return res;
 }
@@ -627,22 +653,6 @@ std::string Website::LoginGetAuthCodeBrowser(const std::string& auth_url)
     if (boost::regex_search(url, what, re))
     {
         auth_code = what[1];
-    }
-
-    std::ostringstream memory;
-    curl_easy_setopt(curlhandle, CURLOPT_WRITEFUNCTION, Util::CurlWriteMemoryCallback);
-    curl_easy_setopt(curlhandle, CURLOPT_WRITEDATA, &memory);
-    curl_easy_setopt(curlhandle, CURLOPT_NOPROGRESS, 1);
-    curl_easy_setopt(curlhandle, CURLOPT_URL, url.c_str());
-    curl_easy_setopt(curlhandle, CURLOPT_HTTPGET, 1);
-    curl_easy_setopt(curlhandle, CURLOPT_MAXREDIRS, -1);
-    curl_easy_setopt(curlhandle, CURLOPT_FOLLOWLOCATION, 1);
-    CURLcode result = curl_easy_perform(curlhandle);
-    memory.str(std::string());
-
-    if (result != CURLE_OK)
-    {
-        std::cout << curl_easy_strerror(result) << std::endl;
     }
 
     return auth_code;
